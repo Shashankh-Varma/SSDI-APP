@@ -2,7 +2,7 @@
 ## Product Owner
 Nitesh Chokkarapu
 ## Scrum Master
-Shashankh Varma
+Shashankh Varma Vegesna
 ## Developers
 - Tharun Doma
 - Sathwik Vattikuti
