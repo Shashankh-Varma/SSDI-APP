@@ -4,6 +4,6 @@ Nitesh Chokkarapu
 ## Scrum Master
 Shashankh Varma
 ## Developers
-- Tharun dhoma
+- Tharun Doma
 - Sathwik Vattikuti
 - Akshitha Velupally
