@@ -1,9 +1,9 @@
-# \<Project Name\> Scrum Team
+# G8_Project-5 Scrum Team
 ## Product Owner
-\<Team Member Name\>
+Nitesh Chokkarapu
 ## Scrum Master
-\<Team Member Name\>
+Shashankh Varma
 ## Developers
-- \<Team Member Name\>
-- \<Team Member Name\>
-- \<Team Member Name\>
+- Tharun dhoma
+- Sathwik Vattikuti
+- Akshitha Velupally
