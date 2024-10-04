@@ -1,0 +1,25 @@
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 375px;
+  height: 100%;
+  overflow-y: auto; 
+  background-color: white;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+  padding: 10px 0;
+}
+
+.user-list-item {
+  padding: 10px;
+  transition: background-color 0.3s ease;
+}
+
+.user-list-item:hover {
+  background-color: #f0f0f0;
+}
+
+.sidebar .MuiTypography-root {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
