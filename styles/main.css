@@ -1,15 +1,42 @@
-/*
-CSS for the project #5 main page
+/* main.css */
 
-Since CSS uses a global name space for classes we should use class names starting with
-main- here.
-*/
-
-.main-topbar-buffer {
-  margin-top: 70px;
+/* Global resets */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
+/* Body and general typography */
+body {
+  font-family: 'Roboto', sans-serif;
+  background-color: #f4f4f9;
+  color: #333;
+}
+
+a {
+  text-decoration: none;
+  color: #1976d2;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.main-topbar-buffer {
+  height: 64px; /* Ensures the TopBar doesn't overlap content */
+}
+
+/* Styling for the grid layout */
 .main-grid-item {
-  height: calc(100vh - 85px);
-  padding: 10px;
+  padding: 20px;
+  background-color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive grid settings */
+@media (max-width: 600px) {
+  .main-grid-item {
+    padding: 15px;
+  }
 }
