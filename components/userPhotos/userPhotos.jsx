@@ -1,32 +1,80 @@
 import React from 'react';
-import {
-  Typography
-} from '@mui/material';
+import { Link } from 'react-router-dom';
+import { Typography, Card, CardContent, CardMedia, List, ListItem, ListItemText } from '@mui/material';
 import './userPhotos.css';
 
-
-/**
- * Define UserPhotos, a React componment of project #5
- */
 class UserPhotos extends React.Component {
   constructor(props) {
     super(props);
+    this.state = {
+      photos: []
+    };
+  }
 
+  componentDidMount() {
+    this.loadPhotos();
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.props.match.params.userId !== prevProps.match.params.userId) {
+      this.loadPhotos();
+    }
+  }
+
+  loadPhotos() {
+    const userId = this.props.match.params.userId;
+    const photos = window.models.photoOfUserModel(userId);
+    this.setState({ photos });
   }
 
   render() {
-    return (
-      <Typography variant="body1">
-      This should be the UserPhotos view of the PhotoShare app. Since
-      it is invoked from React Router the params from the route will be
-      in property match. So this should show details of user:
-      {this.props.match.params.userId}. You can fetch the model for the user from
-      window.models.photoOfUserModel(userId):
-        <Typography variant="caption">
-          {JSON.stringify(window.models.photoOfUserModel(this.props.match.params.userId))}
-        </Typography>
-      </Typography>
+    const { photos } = this.state;
 
+    return (
+      <div>
+        <Typography variant="h4">User Photos</Typography>
+        {photos.length === 0 ? (
+          <Typography>No photos found for this user.</Typography>
+        ) : (
+          photos.map((photo) => (
+            <Card key={photo._id} className="photo-card">
+              <CardMedia
+                component="img"
+                height="300"
+                image={`/images/${photo.file_name}`}
+                alt="User Photo"
+              />
+              <CardContent>
+                <Typography variant="body1">
+                  <strong>Uploaded on:</strong> {photo.date_time}
+                </Typography>
+                <Typography variant="h6">Comments:</Typography>
+                <List>
+                  {photo.comments && photo.comments.length > 0 ? (
+                    photo.comments.map((comment) => (
+                      <ListItem key={comment._id}>
+                        <ListItemText
+                          primary={(
+                            <>
+                              <strong>{comment.date_time}</strong> -{' '}
+                              <Link to={`/users/${comment.user._id}`}>
+                                {comment.user.first_name} {comment.user.last_name}
+                              </Link>
+                              : {comment.comment}
+                            </>
+                          )}
+                        />
+                      </ListItem>
+                    ))
+                  ) : (
+                    <Typography>No comments available.</Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
     );
   }
 }
