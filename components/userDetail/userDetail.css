@@ -1,0 +1,17 @@
+.user-detail {
+    padding: 20px;
+  }
+  
+  .user-detail h4 {
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+  
+  .user-detail .MuiTypography-body1 {
+    margin-bottom: 10px;
+  }
+  
+  .user-detail .MuiButton-containedPrimary {
+    margin-top: 20px;
+  }
+  
