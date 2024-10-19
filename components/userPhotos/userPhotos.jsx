@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Typography, Card, CardContent, CardMedia, List, ListItem, ListItemText } from '@mui/material';
+import axios from 'axios';  // Import axios
 import './userPhotos.css';
 
 class UserPhotos extends React.Component {
@@ -23,8 +24,15 @@ class UserPhotos extends React.Component {
 
   loadPhotos() {
     const userId = this.props.match.params.userId;
-    const photos = window.models.photoOfUserModel(userId);
-    this.setState({ photos });
+
+    // Replacing window.models.photoOfUserModel(userId) with axios.get
+    axios.get(`/photosOfUser/${userId}`)
+      .then((response) => {
+        this.setState({ photos: response.data });
+      })
+      .catch((error) => {
+        console.error('Error fetching user photos:', error);
+      });
   }
 
   render() {
