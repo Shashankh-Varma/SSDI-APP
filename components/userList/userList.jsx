@@ -4,8 +4,7 @@ import {
   Divider, List, ListItem, ListItemText, Typography
 } from '@mui/material';
 import './userList.css';
-import fetchModel from '../../lib/fetchModelData'; 
-
+import axios from 'axios'; 
 class UserList extends React.Component {
   constructor(props) {
     super(props);
@@ -15,7 +14,7 @@ class UserList extends React.Component {
   }
 
   componentDidMount() {
-    fetchModel('/user/list')
+    axios.get('/user/list')
       .then((response) => {
         this.setState({ users: response.data });
       })
