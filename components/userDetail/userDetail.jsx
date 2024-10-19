@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Typography, Button } from '@mui/material';
+import axios from 'axios';  // Import axios
 import './userDetail.css';
+
 class UserDetail extends React.Component {
   constructor(props) {
     super(props);
@@ -23,8 +25,15 @@ class UserDetail extends React.Component {
 
   loadUser() {
     const userId = this.props.match.params.userId;
-    const user = window.models.userModel(userId);
-    this.setState({ user });
+
+    // Replacing window.models.userModel(userId) with axios.get
+    axios.get(`/user/${userId}`)
+      .then((response) => {
+        this.setState({ user: response.data });
+      })
+      .catch((error) => {
+        console.error('Error fetching user details:', error);
+      });
   }
 
   render() {
