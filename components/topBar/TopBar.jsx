@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppBar, Toolbar, Typography } from '@mui/material';
 import { withRouter } from 'react-router-dom';
-import fetchModel from '../../lib/fetchModelData'; 
+import axios from 'axios';  // Import axios for HTTP requests
 import './TopBar.css';
 
 class TopBar extends React.Component {
@@ -37,7 +37,7 @@ class TopBar extends React.Component {
     }
 
     if (userId) {
-      fetchModel(`/user/${userId}`)
+      axios.get(`/user/${userId}`)
         .then((response) => {
           this.setState({ user: response.data, isPhotoView: path.startsWith('/photos/') });
         })
@@ -51,9 +51,10 @@ class TopBar extends React.Component {
   }
 
   fetchVersionNumber() {
-    fetchModel('/test/info')
+    axios.get('/test/info')
       .then((response) => {
-        const version = response.data.__v;
+        console.log(response.data); // Log the response data for debugging
+        const version = response.data.version; // Ensure __v exists in the response
         this.setState({ version });
       })
       .catch((error) => {
@@ -63,6 +64,7 @@ class TopBar extends React.Component {
 
   render() {
     const { user, isPhotoView, version } = this.state;
+    console.log('Current Version:', version); // Log the version when rendering
     const displayText = user
       ? `${isPhotoView ? 'Photos of' : 'Details of'} ${user.first_name} ${user.last_name}`
       : 'Photo Sharing App';
