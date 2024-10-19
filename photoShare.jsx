@@ -41,3 +41,4 @@ class PhotoShare extends React.Component {
 }
 
 ReactDOM.render(<PhotoShare />, document.getElementById('photoshareapp'));
+
