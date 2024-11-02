@@ -1,19 +1,29 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Divider, List, ListItem, ListItemText, Typography
-} from '@mui/material';
+import { List, ListItemButton, ListItemText, Typography } from '@mui/material';
 import './userList.css';
-import axios from 'axios'; 
+import axios from 'axios';
+
 class UserList extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
-      users: [] // Initialize with an empty array
+      users: [],
+      selectedUserId: null
     };
   }
 
   componentDidMount() {
+    this.loadUserList();
+  }
+
+  componentDidUpdate(prevProps) {
+    const newUserId = this.props.match?.params.userId;
+    if (prevProps.match?.params.userId !== newUserId) {
+      this.setState({ selectedUserId: newUserId });
+    }
+  }
+
+  loadUserList = () => {
     axios.get('/user/list')
       .then((response) => {
         this.setState({ users: response.data });
@@ -24,19 +34,23 @@ class UserList extends React.Component {
   }
 
   render() {
+    const { users, selectedUserId } = this.state;
+
     return (
       <div className="sidebar">
-        <Typography variant="h6">User List</Typography>
+        <Typography variant="h6" className="user-list-title">User List</Typography>
         <List component="nav">
-          {this.state.users.map((user) => (
-            <div key={user._id}>
-              <ListItem button component={Link} to={`/users/${user._id}`}>
-                <ListItemText
-                  primary={`${user.first_name} ${user.last_name}`}
-                />
-              </ListItem>
-              <Divider />
-            </div>
+          {users.map((user) => (
+            <ListItemButton
+              key={user._id}
+              selected={selectedUserId === user._id}
+              component="a"
+              href={`#/users/${user._id}`}
+              divider
+              className="user-list-item"
+            >
+              <ListItemText primary={`${user.first_name} ${user.last_name}`} />
+            </ListItemButton>
           ))}
         </List>
       </div>
