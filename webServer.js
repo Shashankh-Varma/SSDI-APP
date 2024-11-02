@@ -1,278 +1,310 @@
-/**
- * This builds on the webServer of previous projects in that it exports the
- * current directory via webserver listing on a hard code (see portno below)
- * port. It also establishes a connection to the MongoDB named 'project6'.
- *
- * To start the webserver run the command:
- *    node webServer.js
- *
- * Note that anyone able to connect to localhost:portNo will be able to fetch
- * any file accessible to the current user in the current directory or any of
- * its children.
- *
- * This webServer exports the following URLs:
- * /            - Returns a text status message. Good for testing web server
- *                running.
- * /test        - Returns the SchemaInfo object of the database in JSON format.
- *                This is good for testing connectivity with MongoDB.
- * /test/info   - Same as /test.
- * /test/counts - Returns the population counts of the cs collections in the
- *                database. Format is a JSON object with properties being the
- *                collection name and the values being the counts.
- *
- * The following URLs need to be changed to fetch there reply values from the
- * database:
- * /user/list         - Returns an array containing all the User objects from
- *                      the database (JSON format).
- * /user/:id          - Returns the User object with the _id of id (JSON
- *                      format).
- * /photosOfUser/:id  - Returns an array with all the photos of the User (id).
- *                      Each photo should have all the Comments on the Photo
- *                      (JSON format).
- */
-
 const mongoose = require("mongoose");
-mongoose.Promise = require("bluebird");
-
 const async = require("async");
-
 const express = require("express");
-const app = express();
+const session = require("express-session");
+const bodyParser = require("body-parser");
+const path = require("path");
+const multer = require("multer");
+const fs = require("fs");
 
-// Load the Mongoose schema for User, Photo, and SchemaInfo
 const User = require("./schema/user.js");
 const Photo = require("./schema/photo.js");
-const SchemaInfo = require("./schema/schemaInfo.js");
 
-// XXX - Your submission should work without this line. Comment out or delete
-// this line for tests and before submission!
-//const models = require("./modelData/photoApp.js").models;
 mongoose.set("strictQuery", false);
 mongoose.connect("mongodb://127.0.0.1/project6", {
   useNewUrlParser: true,
   useUnifiedTopology: true,
 });
 
-// We have the express static module
-// (http://expressjs.com/en/starter/static-files.html) do all the work for us.
-app.use(express.static(__dirname));
+const app = express();
+const upload = multer({ dest: "uploads/" });
 
-app.get("/", function (request, response) {
-  response.send("Simple web server of files from " + __dirname);
+app.use(bodyParser.json());
+app.use(
+  session({
+    secret: "secretKey",
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+      maxAge: 24 * 60 * 60 * 1000, // 1 day
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+    },
+  })
+);
+
+app.use(express.static(path.join(__dirname, "./")));
+app.use("/images", express.static(path.join(__dirname, "uploads")));
+
+// CORS handling
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "http://localhost:3000");
+  res.header("Access-Control-Allow-Credentials", "true");
+  next();
 });
 
-/**
- * Use express to handle argument passing in the URL. This .get will cause
- * express to accept URLs with /test/<something> and return the something in
- * request.params.p1.
- * 
- * If implement the get as follows:
- * /test        - Returns the SchemaInfo object of the database in JSON format.
- *                This is good for testing connectivity with MongoDB.
- * /test/info   - Same as /test.
- * /test/counts - Returns an object with the counts of the different collections
- *                in JSON format.
- */
-app.get("/test/:p1", function (request, response) {
-  // Express parses the ":p1" from the URL and returns it in the request.params
-  // objects.
-  console.log("/test called with param1 = ", request.params.p1);
+// Middleware to protect routes
+const requireLogin = (req, res, next) => {
+  if (!req.session.user_id) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  next();
+};
 
-  const param = request.params.p1 || "info";
-
-  if (param === "info") {
-    // Fetch the SchemaInfo. There should only one of them. The query of {} will
-    // match it.
-    SchemaInfo.find({}, function (err, info) {
-      if (err) {
-        // Query returned an error. We pass it back to the browser with an
-        // Internal Service Error (500) error code.
-        console.error("Error in /user/info:", err);
-        response.status(500).send(JSON.stringify(err));
-        return;
-      }
-      if (info.length === 0) {
-        // Query didn't return an error but didn't find the SchemaInfo object -
-        // This is also an internal error return.
-        response.status(500).send("Missing SchemaInfo");
-        return;
-      }
-
-      // We got the object - return it in JSON format.
-      console.log("SchemaInfo", info[0]);
-      response.end(JSON.stringify(info[0]));
-    });
-  } else if (param === "counts") {
-    // In order to return the counts of all the collections we need to do an
-    // async call to each collections. That is tricky to do so we use the async
-    // package do the work. We put the collections into array and use async.each
-    // to do each .count() query.
-    const collections = [
-      { name: "user", collection: User },
-      { name: "photo", collection: Photo },
-      { name: "schemaInfo", collection: SchemaInfo },
-    ];
-    async.each(
-      collections,
-      function (col, done_callback) {
-        col.collection.countDocuments({}, function (err, count) {
-          col.count = count;
-          done_callback(err);
-        });
-      },
-      function (err) {
-        if (err) {
-          response.status(500).send(JSON.stringify(err));
+// Auth check endpoint
+app.get("/auth/check", (req, res) => {
+  if (req.session.user_id) {
+    User.findById(req.session.user_id, "first_name last_name")
+      .then(user => {
+        if (user) {
+          res.status(200).json({ user });
         } else {
-          const obj = {};
-          for (let i = 0; i < collections.length; i++) {
-            obj[collections[i].name] = collections[i].count;
-          }
-          response.end(JSON.stringify(obj));
+          res.status(401).json({ error: "User not found" });
         }
-      }
-    );
+      })
+      .catch(err => {
+        res.status(500).json({ error: "Internal server error" });
+      });
   } else {
-    // If we know understand the parameter we return a (Bad Parameter) (400)
-    // status.
-    response.status(400).send("Bad param " + param);
+    res.status(401).json({ error: "Not authenticated" });
   }
 });
 
-/**
- * URL /user/list - Returns all the User objects.
- */
-app.get("/user/list", function (request, response) {
-  //response.status(200).send(models.userListModel());
-
-
-  User.find({}, "_id first_name last_name", function (err, users) {
-    if (err) {
-      response.status(500).send(JSON.stringify(err));
-      return;
+// Login route
+app.post("/admin/login", async (req, res) => {
+  const { login_name, password } = req.body;
+  try {
+    const user = await User.findOne({ login_name });
+    if (!user || !(await user.validatePassword(password))) {
+      return res.status(400).json({ error: "Invalid credentials" });
     }
-    response.status(200).send(users);
+    req.session.user_id = user._id;
+    req.session.first_name = user.first_name;
+    res.status(200).json({ user });
+  } catch (err) {
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Route to upload a new photo (requires login)
+app.post("/photos/new", requireLogin, upload.single("uploadedphoto"), async (req, res) => {
+  req.setTimeout(5000); // Sets a 5-second timeout
+
+  if (!req.file) {
+    return res.status(400).json({ error: "No file uploaded" });
+  }
+
+  try {
+    const newPhoto = new Photo({
+      user_id: req.session.user_id,
+      file_name: req.file.filename,
+      date_time: new Date(),
+      comments: [],
+    });
+    await newPhoto.save();
+    res.status(200).json({ message: "Photo uploaded successfully" });
+  } catch (error) {
+    res.status(500).json({ error: "Error uploading photo" });
+  }
+});
+
+
+// Registration route
+app.post("/user", async (req, res) => {
+  const { first_name, last_name, location, description, occupation, login_name, password } = req.body;
+  if (!first_name || !last_name || !login_name || !password) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  try {
+    const existingUser = await User.findOne({ login_name });
+    if (existingUser) {
+      return res.status(400).json({ error: "Username already exists" });
+    }
+
+    const newUser = new User({ first_name, last_name, location, description, occupation, login_name, password });
+    await newUser.save();
+    res.status(200).json(newUser);
+  } catch (error) {
+    res.status(500).json({ error: "Error creating user" });
+  }
+});
+
+// Logout route (requires login)
+app.post("/admin/logout", requireLogin, (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ error: "Failed to logout" });
+    }
+    res.status(200).json({ message: "Logged out successfully" });
   });
 });
 
-/**
- * URL /user/:id - Returns the information for User (id).
- */
-app.get("/user/:id", function (request, response) {
-  // const id = request.params.id;
-  // const user = models.userModel(id);
-  // if (user === null) {
-  //   console.log("User with _id:" + id + " not found.");
-  //   response.status(400).send("Not found");
-  //   return;
-  // }
-  // response.status(200).send(user);
-
-  const id = request.params.id;
-
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    response.status(400).send("Invalid user ID");
-    return;
+// Route to add a comment to a photo (requires login)
+// Route to add a comment to a photo (requires login)
+app.post("/commentsOfPhoto/:photo_id", requireLogin, async (req, res) => {
+  const { photo_id } = req.params;
+  const { comment } = req.body;
+  if (!comment || !comment.trim()) {
+    return res.status(400).json({ error: "Comment cannot be empty" });
   }
-
-  User.findById(id, "-__v", function (err, user) {
-    if (err) {
-      response.status(500).send(JSON.stringify(err));
-      return;
+  try {
+    const photo = await Photo.findById(photo_id);
+    if (!photo) {
+      return res.status(404).json({ error: "Photo not found" });
     }
-    if (!user) {
-      response.status(400).send("User not found");
-      return;
-    }
-    response.status(200).send(user);
-  });
-
+    const newComment = {
+      comment,
+      date_time: new Date(),
+      user_id: req.session.user_id,
+    };
+    photo.comments.push(newComment);
+    await photo.save();
+    const updatedPhoto = await Photo.findById(photo_id).populate({
+      path: "comments.user_id",
+      select: "first_name last_name",
+    });
+    res.status(200).json(updatedPhoto.comments);
+  } catch (error) {
+    res.status(500).json({ error: "Could not add comment" });
+  }
 });
 
-/**
- * URL /photosOfUser/:id - Returns the Photos for User (id).
- */
-app.get("/photosOfUser/:id", function (request, response) {
-  
-
-
-
-  const id = request.params.id;
-
+// Route to get photos of a user (requires login)
+app.get("/photosOfUser/:id", requireLogin, async (req, res) => {
+  const id = req.params.id;
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    response.status(400).send("Invalid user ID");
-    return;
+    return res.status(400).json({ error: "Invalid user ID" });
   }
 
-  Photo.find({ user_id: id }, function (err, photos) {
-    if (err) {
-      response.status(500).send(JSON.stringify(err));
-      return;
-    }
+  try {
+    
+    const photos = await Photo.find({ user_id: id }, "-__v -createdAt -updatedAt");
     if (photos.length === 0) {
-      response.status(400).send("No photos found for this user");
-      return;
+     
+      return res.status(404).json({ error: "No photos found for this user" });
     }
 
-    async.map(
-      photos,
-      function (photo, callback) {
-        // Convert Mongoose object to plain JS object and remove the __v field
+    const photosWithComments = await Promise.all(
+      photos.map(async (photo) => {
         const photoObj = photo.toObject();
-        delete photoObj.__v;
-
-        // Populate comments with minimal user info (_id, first_name, last_name)
-        async.map(
-          photoObj.comments,
-          function (comment, cb) {
-            User.findById(comment.user_id, "_id first_name last_name", function (
-              a,
-              user
-            ) {
-              if (a) {
-                cb(a);
-              } else {
-                const commentObj = {
-                  comment: comment.comment,
-                  date_time: comment.date_time,
-                  _id: comment._id,
-                  user: user,
-                };
-                cb(null, commentObj);
-              }
-            });
-          },
-          function (b, commentsWithUsers) {
-            if (b) {
-              callback(b);
-            } else {
-              photoObj.comments = commentsWithUsers;
-              callback(null, photoObj);
-            }
-          }
+        const commentsWithUsers = await Promise.all(
+          photoObj.comments.map(async (comment) => {
+            const user = await User.findById(comment.user_id, "_id first_name last_name");
+            return {
+              comment: comment.comment,
+              date_time: comment.date_time,
+              _id: comment._id,
+              user: user || null,
+            };
+          })
         );
-      },
-      function (c, photosWithComments) {
-        if (c) {
-          response.status(500).send(JSON.stringify(c));
-        } else {
-          response.status(200).send(photosWithComments);
-        }
-      }
+        photoObj.comments = commentsWithUsers;
+        return photoObj;
+      })
     );
-  });
 
-
+    
+    res.status(200).json(photosWithComments);
+  } catch (err) {
+    
+    res.status(500).json({ error: "Could not retrieve photos" });
+  }
 });
 
-const server = app.listen(3000, function () {
-  const port = server.address().port;
-  console.log(
-    "Listening at http://localhost:" +
-    port +
-    " exporting the directory " +
-    __dirname
-  );
+
+// Route to get user list (requires login)
+app.get("/user/list", requireLogin, async (req, res) => {
+  try {
+    const users = await User.find({}, "_id first_name last_name");
+    res.status(200).json(users);
+  } catch (err) {
+    res.status(500).json({ error: "Could not retrieve user list" });
+  }
+});
+
+// Route to get a specific user’s details (requires login)
+app.get("/user/:id", requireLogin, async (req, res) => {
+  const id = req.params.id;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ error: "Invalid user ID" });
+  }
+
+  try {
+    const user = await User.findById(id, "first_name last_name location description occupation");
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    res.status(200).json(user);
+  } catch (err) {
+    res.status(500).json({ error: "Could not retrieve user details" });
+  }
+});
+
+// Route to get photos of a user (requires login)
+app.get("/photosOfUser/:id", requireLogin, async (req, res) => {
+  const id = req.params.id;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ error: "Invalid user ID" });
+  }
+
+  try {
+    const photos = await Photo.find({ user_id: id }, "-__v -createdAt -updatedAt");
+    if (photos.length === 0) {
+      return res.status(404).json({ error: "No photos found for this user" });
+    }
+
+    const photosWithComments = await Promise.all(
+      photos.map(async (photo) => {
+        const photoObj = photo.toObject();
+        const commentsWithUsers = await Promise.all(
+          photoObj.comments.map(async (comment) => {
+            const user = await User.findById(comment.user_id, "_id first_name last_name");
+            return {
+              comment: comment.comment,
+              date_time: comment.date_time,
+              _id: comment._id,
+              user: user || null,
+            };
+          })
+        );
+        photoObj.comments = commentsWithUsers;
+        return photoObj;
+      })
+    );
+
+    res.status(200).json(photosWithComments);
+  } catch (err) {
+    res.status(500).json({ error: "Could not retrieve photos" });
+  }
+});
+// Server-side: /auth/check endpoint
+app.get("/auth/check", (req, res) => {
+  if (req.session.user_id) {
+    User.findById(req.session.user_id, "first_name last_name")
+      .then(user => {
+        if (user) {
+          res.status(200).json({ user });
+        } else {
+          res.status(401).json({ error: "User not found" });
+        }
+      })
+      .catch(err => {
+        res.status(500).json({ error: "Internal server error" });
+      });
+  } else {
+    res.status(401).json({ error: "Not authenticated" });
+  }
+});
 
 
+// Version info route
+app.get("/test/info", (req, res) => {
+  res.json({ version: "2.0" });
+});
+
+// Start the server
+const server = app.listen(3000, () => {
+  console.log("Listening at http://localhost:3000");
 });
