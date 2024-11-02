@@ -1,17 +1,29 @@
-.user-detail {
-    padding: 20px;
-  }
-  
-  .user-detail h4 {
-    font-weight: bold;
-    margin-bottom: 15px;
-  }
-  
-  .user-detail .MuiTypography-body1 {
-    margin-bottom: 10px;
-  }
-  
-  .user-detail .MuiButton-containedPrimary {
-    margin-top: 20px;
-  }
-  
+.user-detail-container {
+  padding: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.user-detail-container h4 {
+  font-weight: bold;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.user-detail-container .MuiButton-containedPrimary {
+  margin-top: 20px;
+  margin-bottom: 20px;
+  display: block;
+  width: 100%;
+}
+
+.user-detail-container .MuiTypography-body1 {
+  margin-bottom: 10px;
+}
+
+.user-detail-container .MuiTextField-root {
+  margin-bottom: 15px;
+}
