@@ -3,11 +3,11 @@
 const mongoose = require('mongoose');
 
 /**
- * Create a Mongoose Schema.
+ * Create a Mongoose Schema for SchemaInfo.
  */
 const schemaInfo = new mongoose.Schema({
-    version: String,
-    load_date_time: {type: Date, default: Date.now},
+    version: { type: String, required: true }, // Version is now required for consistency
+    load_date_time: { type: Date, default: Date.now } // Timestamp for schema load time
 });
 
 /**
