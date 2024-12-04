@@ -1,0 +1,44 @@
+
+Project 8 - Submission Form
+
+Story number and name:
+1 - Extend User Profile Detail with Usage
+Story points:
+3
+Brief description to see the story in action:
+View a user's profile to see their most recent uploaded photo and the photo with the most comments. Clicking these thumbnails redirects to the user's photo page.
+
+Story number and name:
+8 - Sidebar List Marks Users with New Activity
+Story points:
+3
+Brief description to see the story in action:
+The sidebar displays the last activity for all users, including activities like posting photos, adding comments, and logging in or out. Updates occur automatically.
+
+Story number and name:
+10 - Photo Stepper
+Story points:
+3
+Brief description to see the story in action:
+Navigate through a user's photos one at a time using forward/backward controls. The browser supports deep linking to individual photos, and the interface disables navigation when no further steps are possible.
+
+Story number and name:
+13 - Login and Browser Refresh
+Story points:
+3
+Brief description to see the story in action:
+After logging in, users can refresh the browser without losing their session. This functionality is backward-compatible and secure.
+
+Total Story Points:
+12
+
+Marketing Video URL:
+https://youtu.be/ubdV_yIANYI
+
+Is it OK if we post your Marketing Video URL on the class discussion forum?
+Yes
+
+Any special instructions for grading:
+- Install dependencies using `npm install`.
+- Ensure the backend server is running and accessible.
+- For deep linking, test URLs directly in the browser address bar.
