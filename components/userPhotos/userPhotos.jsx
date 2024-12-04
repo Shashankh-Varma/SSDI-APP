@@ -1,17 +1,26 @@
 import React from 'react';
-import { Typography, Card, CardContent, CardMedia, List, ListItem, ListItemText, TextField, Button } from '@mui/material';
+import { Typography, Card, CardContent, CardMedia, List, ListItem, ListItemText, TextField, Button, IconButton, Snackbar, Alert } from '@mui/material';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import axios from 'axios';
 import './userPhotos.css';
+import { withRouter } from 'react-router-dom';
 
 class UserPhotos extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
       photos: [],
-      newComment: {}, // Stores comment text per photo
-      errorMessage: '', // Stores error messages
+      newComment: {},
+      errorMessage: '',
+      currentIndex: 0,
+      snackbar: {
+        open: false,
+        message: '',
+        severity: 'info',
+      },
     };
-    this._isMounted = false; // Track component mounted state
+    this.photoRefs = {};
+    this._isMounted = false;
   }
 
   componentDidMount() {
@@ -20,7 +29,10 @@ class UserPhotos extends React.Component {
   }
 
   componentDidUpdate(prevProps) {
-    if (this.props.match.params.userId !== prevProps.match.params.userId) {
+    if (
+      this.props.match.params.userId !== prevProps.match.params.userId ||
+      this.props.location.search !== prevProps.location.search
+    ) {
       this.loadPhotos();
     }
   }
@@ -31,16 +43,40 @@ class UserPhotos extends React.Component {
 
   loadPhotos() {
     const userId = this.props.match.params.userId;
+    const highlightPhotoId = new URLSearchParams(this.props.location.search).get('highlight');
+
     axios.get(`/photosOfUser/${userId}`)
       .then((response) => {
         if (this._isMounted) {
-          this.setState({ photos: response.data });
+          const photos = response.data;
+
+          if (photos.length === 0) {
+            this.setState({
+              photos: [],
+              errorMessage: 'This user has not uploaded any photos yet.',
+            });
+            return;
+          }
+
+          const currentIndex = photos.findIndex((photo) => photo._id === highlightPhotoId);
+          this.setState(
+            {
+              photos,
+              currentIndex: currentIndex >= 0 ? currentIndex : 0,
+              errorMessage: '',
+            },
+            () => {
+              if (highlightPhotoId && this.photoRefs[highlightPhotoId]) {
+                this.photoRefs[highlightPhotoId].scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }
+          );
         }
       })
       .catch((error) => {
         if (this._isMounted) {
-          console.error('Error in loadPhotos:', error);
-          this.setState({ errorMessage: 'Failed to load photos.' });
+          console.error('Error in loadPhotos:', error.response || error);
+          this.setState({ errorMessage: 'No photos available.' });
         }
       });
   }
@@ -64,13 +100,20 @@ class UserPhotos extends React.Component {
     axios.post(`/commentsOfPhoto/${photoId}`, { comment: commentText })
       .then((response) => {
         if (this._isMounted) {
-          this.setState((prevState) => ({
-            photos: prevState.photos.map((photo) =>
-              photo._id === photoId ? { ...photo, comments: response.data } : photo
-            ),
-            newComment: { ...prevState.newComment, [photoId]: '' },
-            errorMessage: '',
-          }));
+          this.setState((prevState) => {
+            const updatedPhotos = prevState.photos.map((photo) => {
+              if (photo._id === photoId) {
+                return { ...photo, comments: response.data };
+              }
+              return photo;
+            });
+
+            return {
+              photos: updatedPhotos,
+              newComment: { ...prevState.newComment, [photoId]: '' },
+              errorMessage: '',
+            };
+          });
         }
       })
       .catch((error) => {
@@ -81,75 +124,153 @@ class UserPhotos extends React.Component {
       });
   }
 
+  handleStep = (direction) => {
+    this.setState((prevState) => {
+      const newIndex = prevState.currentIndex + direction;
+      const photoId = prevState.photos[newIndex]?._id;
+      if (photoId) {
+        this.props.history.push(`/photos/${this.props.match.params.userId}?highlight=${photoId}`);
+      }
+      return { currentIndex: newIndex };
+    });
+  };
+
+  static copyPhotoUrl(photoFileName, setSnackbar) {
+    const photoUrl = `${window.location.origin}/images/${photoFileName}`;
+    navigator.clipboard.writeText(photoUrl)
+      .then(() => {
+        console.log("Photo URL copied to clipboard:", photoUrl);
+        setSnackbar({
+          open: true,
+          message: 'Photo bookmarked successfully!',
+          severity: 'success',
+        });
+      })
+      .catch((err) => {
+        console.error("Error copying URL:", err);
+        setSnackbar({
+          open: true,
+          message: 'Failed to bookmark photo. Please try again.',
+          severity: 'error',
+        });
+      });
+  }
+  
+  
+
+  static renderComments(comments) {
+    if (!comments || comments.length === 0) {
+      return <Typography>No comments available.</Typography>;
+    }
+
+    return comments.map((comment) => (
+      <ListItem key={comment._id} className="comment-list-item">
+        <ListItemText
+          primary={(
+            <>
+              <strong>{new Date(comment.date_time).toLocaleString()}</strong> -{' '}
+              {comment.user_id?.first_name || 'Unknown'} {comment.user_id?.last_name || ''}: {comment.comment}
+            </>
+          )}
+        />
+      </ListItem>
+    ));
+  }
+
+  handleSnackbarClose = () => {
+    this.setState({ snackbar: { ...this.state.snackbar, open: false } });
+  };
+
   render() {
-    const { photos, newComment, errorMessage } = this.state;
+    const { photos, newComment, errorMessage, currentIndex, snackbar } = this.state;
 
     if (errorMessage) {
       return <Typography variant="h4" color="error">{errorMessage}</Typography>;
     }
 
-    return (
+    if (photos.length === 0) {
+      return <Typography variant="body1">This user has not uploaded any photos yet.</Typography>;
+    }
+
+    const photo = photos[currentIndex];
+
+    return photo ? (
       <div>
         <Typography variant="h4">User Photos</Typography>
-        {photos.length === 0 ? (
-          <Typography>No photos found for this user.</Typography>
-        ) : (
-          photos.map((photo) => (
-            <Card key={photo._id} className="photo-card">
-              <CardMedia
-                component="img"
-                height="300"
-                image={`/images/${photo.file_name}`}
-                alt="User Photo"
-              />
-              <CardContent>
-                <Typography variant="body1">
-                  <strong>Uploaded on:</strong> {new Date(photo.date_time).toLocaleString()}
-                </Typography>
-                <Typography variant="h6">Comments:</Typography>
-                <List className="comment-list">
-                  {photo.comments && photo.comments.length > 0 ? (
-                    photo.comments.map((comment) => (
-                      <ListItem key={comment._id} className="comment-list-item">
-                        <ListItemText
-                          primary={(
-                            <>
-                              <strong>{new Date(comment.date_time).toLocaleString()}</strong> -{' '}
-                              {comment.user?.first_name || 'Unknown'} {comment.user?.last_name || ''}
-                              : {comment.comment}
-                            </>
-                          )}
-                        />
-                      </ListItem>
-                    ))
-                  ) : (
-                    <Typography>No comments available.</Typography>
-                  )}
-                </List>
-                <TextField
-                  label="Add a comment"
-                  variant="outlined"
-                  fullWidth
-                  value={newComment[photo._id] || ''}
-                  onChange={(e) => this.handleCommentChange(photo._id, e.target.value)}
-                  margin="normal"
-                  className="comment-input"
-                />
-                <Button
-                  variant="contained"
-                  color="primary"
-                  onClick={() => this.handleAddComment(photo._id)}
-                  className="comment-submit-button"
-                >
-                  Submit
-                </Button>
-              </CardContent>
-            </Card>
-          ))
-        )}
+        <Card
+          key={photo._id}
+          ref={(el) => { this.photoRefs[photo._id] = el; }}
+          className="photo-card"
+        >
+          <CardMedia
+            component="img"
+            height="300"
+            image={`/images/${photo.file_name}`}
+            alt="User Photo"
+          />
+          <CardContent>
+            <Typography variant="body1">
+              <strong>Uploaded on:</strong> {new Date(photo.date_time).toLocaleString()}
+            </Typography>
+            <IconButton
+              onClick={() =>UserPhotos.copyPhotoUrl(photo.file_name, (snackbarData) => this.setState({ snackbar: snackbarData }))}
+              color="primary"
+            >
+              <BookmarkBorderIcon />
+            </IconButton>
+
+            <Typography variant="caption">Click to bookmark this photo</Typography>
+            <Typography variant="h6">Comments:</Typography>
+            <List className="comment-list">
+              {UserPhotos.renderComments(photo.comments)}
+            </List>
+            <TextField
+              label="Add a comment"
+              variant="outlined"
+              fullWidth
+              value={newComment[photo._id] || ''}
+              onChange={(e) => this.handleCommentChange(photo._id, e.target.value)}
+              margin="normal"
+              className="comment-input"
+            />
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={() => this.handleAddComment(photo._id)}
+              className="comment-submit-button"
+            >
+              Submit
+            </Button>
+          </CardContent>
+          <div className="stepper-controls">
+            <Button
+              onClick={() => this.handleStep(-1)}
+              disabled={currentIndex === 0}
+            >
+              Previous
+            </Button>
+            <Button
+              onClick={() => this.handleStep(1)}
+              disabled={currentIndex === photos.length - 1}
+            >
+              Next
+            </Button>
+          </div>
+        </Card>
+        <Snackbar
+          open={snackbar.open}
+          autoHideDuration={6000}
+          onClose={this.handleSnackbarClose}
+        >
+          <Alert onClose={this.handleSnackbarClose} severity={snackbar.severity}>
+            {snackbar.message}
+          </Alert>
+        </Snackbar>
       </div>
+    ) : (
+      <Typography variant="body1">No photo available.</Typography>
     );
   }
 }
 
-export default UserPhotos;
+export default withRouter(UserPhotos);
