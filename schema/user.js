@@ -11,7 +11,8 @@ const userSchema = new mongoose.Schema({
   description: { type: String, default: "" }, // Optional field, set default value
   occupation: { type: String, default: "" }, // Optional field, set default value
   login_name: { type: String, required: true, unique: true },
-  password: { type: String, required: true }
+  password: { type: String, required: true },
+  bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Photo' }]
 }, { timestamps: true }); // Add timestamps for createdAt and updatedAt
 
 // Password hashing middleware
