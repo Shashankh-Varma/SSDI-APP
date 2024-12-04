@@ -4,10 +4,9 @@ import axios from 'axios';
 import { useLocation } from 'react-router-dom';
 import './TopBar.css';
 
-const TopBar = ({ isLoggedIn, user, onLogout, mainContent }) => {
+function TopBar({ isLoggedIn, user, onLogout, mainContent }) {
     const [version, setVersion] = useState('');
     const [photoUploadShow, setPhotoUploadShow] = useState(false);
-    const [photoUploadError, setPhotoUploadError] = useState(false);
     const [photoUploadSuccess, setPhotoUploadSuccess] = useState(false);
     const location = useLocation();
     const uploadInput = useRef(null);
@@ -27,7 +26,7 @@ const TopBar = ({ isLoggedIn, user, onLogout, mainContent }) => {
     const handleLogout = async () => {
         try {
             await axios.post('/admin/logout');
-            onLogout();  // Clear user data on logout
+            onLogout(); // Clear user data on logout
         } catch (error) {
             console.error("Error during logout:", error);
             onLogout();
@@ -42,12 +41,10 @@ const TopBar = ({ isLoggedIn, user, onLogout, mainContent }) => {
             try {
                 await axios.post('/photos/new', formData);
                 setPhotoUploadShow(true);
-                setPhotoUploadError(false);
                 setPhotoUploadSuccess(true);
             } catch (error) {
                 console.error("Error uploading photo:", error);
                 setPhotoUploadShow(true);
-                setPhotoUploadError(true);
                 setPhotoUploadSuccess(false);
             }
         }
@@ -115,6 +112,6 @@ const TopBar = ({ isLoggedIn, user, onLogout, mainContent }) => {
             </Toolbar>
         </AppBar>
     );
-};
+}
 
 export default TopBar;
