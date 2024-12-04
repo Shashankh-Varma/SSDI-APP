@@ -26,7 +26,7 @@ async function loadDatabase() {
     const userModels = models.userListModel();
     const mapFakeId2RealId = {};
 
-    for (const user of userModels) {
+    const userPromises = userModels.map(async (user) => {
       try {
         const userObj = await User.create({
           first_name: user.first_name,
@@ -37,7 +37,6 @@ async function loadDatabase() {
           login_name: user.last_name.toLowerCase(),
           password: "weak",
         });
-        await userObj.save();
         mapFakeId2RealId[user._id] = userObj._id;
         user.objectID = userObj._id;
         console.log(
@@ -49,15 +48,17 @@ async function loadDatabase() {
       } catch (err) {
         console.error("Error creating user:", err);
       }
-    }
+    });
+
+    await Promise.all(userPromises);
 
     // Load photos
     const photoModels = [];
-    for (const id of Object.keys(mapFakeId2RealId)) {
+    Object.keys(mapFakeId2RealId).forEach((id) => {
       photoModels.push(...models.photoOfUserModel(id));
-    }
+    });
 
-    for (const photo of photoModels) {
+    const photoPromises = photoModels.map(async (photo) => {
       try {
         const photoObj = await Photo.create({
           file_name: photo.file_name,
@@ -68,7 +69,7 @@ async function loadDatabase() {
         photo.objectID = photoObj._id;
 
         if (photo.comments) {
-          for (const comment of photo.comments) {
+          photo.comments.forEach((comment) => {
             photoObj.comments.push({
               comment: comment.comment,
               date_time: comment.date_time,
@@ -79,7 +80,7 @@ async function loadDatabase() {
               comment.user.objectID,
               photo.file_name
             );
-          }
+          });
         }
         await photoObj.save();
         console.log(
@@ -91,7 +92,9 @@ async function loadDatabase() {
       } catch (err) {
         console.error("Error creating photo:", err);
       }
-    }
+    });
+
+    await Promise.all(photoPromises);
 
     // Create the SchemaInfo object
     try {

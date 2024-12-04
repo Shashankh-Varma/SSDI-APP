@@ -14,12 +14,17 @@ class PhotoShare extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
-      isLoggedIn: false,
+      isLoggedIn: null, // null indicates authentication status is still loading
       user: null,
     };
   }
 
   componentDidMount() {
+    // Check if the user is authenticated and restore state from the session
+    this.checkAuthentication();
+  }
+
+  checkAuthentication = () => {
     fetch("http://localhost:3000/auth/check", { credentials: "include" })
       .then(response => {
         if (response.status === 200) {
@@ -33,9 +38,16 @@ class PhotoShare extends React.Component {
       .catch(() => {
         this.setState({ isLoggedIn: false, user: null });
       });
-  }
+  };
 
   handleLoginSuccess = (user) => {
+    this.setState({
+      isLoggedIn: true,
+      user: user,
+    });
+  };
+
+  handleRegisterSuccess = (user) => {
     this.setState({
       isLoggedIn: true,
       user: user,
@@ -52,16 +64,23 @@ class PhotoShare extends React.Component {
   render() {
     const { isLoggedIn, user } = this.state;
 
+    // Show a loading state while authentication is still being verified
+    if (isLoggedIn === null) {
+      return <div>Loading...</div>;
+    }
+
     return (
       <HashRouter>
         <div>
           <Grid container spacing={8}>
             <Grid item xs={12}>
+              {/* Pass user authentication state and logout handler to TopBar */}
               <TopBar isLoggedIn={isLoggedIn} user={user} onLogout={this.handleLogout} />
             </Grid>
             <div className="main-topbar-buffer" />
             <Grid item sm={3}>
               <Paper className="main-grid-item">
+                {/* Show UserList only when logged in */}
                 {isLoggedIn && <UserList />}
               </Paper>
             </Grid>
@@ -70,16 +89,32 @@ class PhotoShare extends React.Component {
                 <Switch>
                   {isLoggedIn ? (
                     <>
-                      <PrivateRoute path="/users/:userId" component={UserDetail} user={user} />
-                      <PrivateRoute path="/photos/:userId" component={UserPhotos} user={user} />
+                      {/* Route to UserDetail */}
+                      <Route path="/users/:userId" component={UserDetail} />
+                      
+                      {/* Route to UserPhotos with query parameter support */}
+                      <Route path="/photos/:userId" component={UserPhotos} />
+
+                      {/* Route to UserList */}
+                      <Route path="/users" component={UserList} />
+
+                      {/* Redirect root path to /users */}
                       <Redirect exact from="/" to="/users" />
                     </>
                   ) : (
                     <>
-                      <Route 
-                        path="/login" 
-                        render={() => <LoginRegister onLoginSuccess={this.handleLoginSuccess} />} 
+                      {/* Route for Login/Register */}
+                      <Route
+                        path="/login"
+                        render={() => (
+                          <LoginRegister
+                            onLoginSuccess={this.handleLoginSuccess}
+                            onRegisterSuccess={this.handleRegisterSuccess}
+                          />
+                        )}
                       />
+                      
+                      {/* Redirect unauthenticated users to login */}
                       <Redirect to="/login" />
                     </>
                   )}
@@ -92,19 +127,5 @@ class PhotoShare extends React.Component {
     );
   }
 }
-
-// PrivateRoute component for authenticated routes
-const PrivateRoute = ({ component: Component, user, ...rest }) => (
-  <Route
-    {...rest}
-    render={(props) =>
-      user ? (
-        <Component {...props} />
-      ) : (
-        <Redirect to="/login" />
-      )
-    }
-  />
-);
 
 ReactDOM.render(<PhotoShare />, document.getElementById('photoshareapp'));
