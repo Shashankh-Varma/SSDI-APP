@@ -12,6 +12,17 @@
   margin-bottom: 20px;
   text-align: center;
 }
+.user-detail-container .latest-photo img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.user-detail-container .most-commented-photo img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
 
 .user-detail-container .MuiButton-containedPrimary {
   margin-top: 20px;
